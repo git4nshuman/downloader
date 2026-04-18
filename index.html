@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GrabIt — Universal Media Downloader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #080810;
+    --bg2: #0e0e1a;
+    --bg3: #13131f;
+    --surface: #16162a;
+    --surface2: #1c1c32;
+    --border: rgba(255,255,255,0.06);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f0ff;
+    --muted: #7070a0;
+    --accent: #6c63ff;
+    --accent2: #a78bfa;
+    --glow: rgba(108,99,255,0.25);
+
+    --yt: #ff2f2f;
+    --yt2: #ff6b6b;
+    --ig: #e1306c;
+    --ig2: #f77737;
+    --fb: #1877f2;
+    --fb2: #42b4ff;
+    --tw: #1da1f2;
+    --tw2: #4fc3f7;
+    --tk: #69c9d0;
+    --tk2: #ee1d52;
+    --sc: #fffc00;
+    --sc2: #fff176;
+    --sp: #1db954;
+    --sp2: #69f0ae;
+    --rd: #ff4500;
+    --rd2: #ff9800;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ---- NOISE OVERLAY ---- */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0; opacity: 0.6;
+  }
+
+  /* ---- GRID BG ---- */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ---- AURORA GLOW ---- */
+  .aurora {
+    position: fixed;
+    width: 700px; height: 700px;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none; z-index: 0;
+    animation: aurora-move 12s ease-in-out infinite alternate;
+  }
+  .aurora-1 { background: radial-gradient(circle, rgba(108,99,255,0.12), transparent 70%); top: -200px; left: -200px; }
+  .aurora-2 { background: radial-gradient(circle, rgba(231,48,108,0.08), transparent 70%); bottom: -200px; right: -200px; animation-delay: -6s; }
+
+  @keyframes aurora-move {
+    from { transform: translate(0,0) scale(1); }
+    to { transform: translate(60px, 40px) scale(1.1); }
+  }
+
+  /* ---- NAV ---- */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 3rem;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,8,16,0.85);
+    backdrop-filter: blur(24px);
+  }
+  .logo {
+    font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo svg { -webkit-text-fill-color: unset; }
+  .nav-badge {
+    font-size: 0.65rem; font-weight: 600; letter-spacing: 0.1em;
+    background: var(--surface2); color: var(--muted);
+    padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border2);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ---- HERO ---- */
+  .hero {
+    position: relative; z-index: 1;
+    text-align: center; padding: 6rem 2rem 3rem;
+    animation: fadeUp 0.8s ease both;
+  }
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.7rem; letter-spacing: 0.18em; font-weight: 600;
+    color: var(--accent2); text-transform: uppercase;
+    border: 1px solid rgba(167,139,250,0.2);
+    background: rgba(108,99,255,0.07);
+    padding: 5px 14px; border-radius: 999px; margin-bottom: 1.5rem;
+  }
+  .hero-tag span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+  h1 {
+    font-size: clamp(2.8rem, 6vw, 5rem);
+    font-weight: 800; line-height: 1.0; letter-spacing: -0.04em;
+    color: var(--text); margin-bottom: 1.25rem;
+  }
+  h1 em { font-style: normal; background: linear-gradient(135deg, #6c63ff, #a78bfa, #e879f9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p {
+    font-size: 1.05rem; color: var(--muted); max-width: 520px; margin: 0 auto 2.5rem;
+    line-height: 1.7; font-weight: 400;
+  }
+
+  /* ---- PLATFORM TABS ---- */
+  .tabs-wrap {
+    position: relative; z-index: 1;
+    padding: 0 2rem 2rem;
+    animation: fadeUp 0.9s 0.1s ease both;
+  }
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    margin-bottom: 2.5rem;
+  }
+  .tab {
+    display: flex; align-items: center; gap: 7px;
+    padding: 9px 18px; border-radius: 999px;
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    color: var(--muted); font-size: 0.82rem; font-weight: 600;
+    cursor: pointer; transition: all 0.25s ease;
+    font-family: 'Syne', sans-serif; letter-spacing: 0.01em;
+  }
+  .tab svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .tab:hover { border-color: rgba(255,255,255,0.2); color: var(--text); background: var(--surface2); transform: translateY(-1px); }
+
+  .tab.active-yt  { border-color: var(--yt); color: var(--yt); background: rgba(255,47,47,0.08); box-shadow: 0 0 20px rgba(255,47,47,0.12); }
+  .tab.active-ig  { border-color: var(--ig); color: var(--ig2); background: rgba(225,48,108,0.08); box-shadow: 0 0 20px rgba(225,48,108,0.12); }
+  .tab.active-fb  { border-color: var(--fb); color: var(--fb2); background: rgba(24,119,242,0.08); box-shadow: 0 0 20px rgba(24,119,242,0.12); }
+  .tab.active-tw  { border-color: var(--tw); color: var(--tw2); background: rgba(29,161,242,0.08); box-shadow: 0 0 20px rgba(29,161,242,0.12); }
+  .tab.active-tk  { border-color: var(--tk); color: var(--tk2); background: rgba(238,29,82,0.08); box-shadow: 0 0 20px rgba(238,29,82,0.12); }
+  .tab.active-sc  { border-color: #d4c500; color: var(--sc2); background: rgba(255,252,0,0.06); box-shadow: 0 0 20px rgba(255,252,0,0.1); }
+  .tab.active-sp  { border-color: var(--sp); color: var(--sp2); background: rgba(29,185,84,0.08); box-shadow: 0 0 20px rgba(29,185,84,0.12); }
+  .tab.active-rd  { border-color: var(--rd); color: var(--rd2); background: rgba(255,69,0,0.08); box-shadow: 0 0 20px rgba(255,69,0,0.12); }
+
+  /* ---- MAIN CARD ---- */
+  .card {
+    max-width: 680px; margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 24px;
+    padding: 2rem;
+    position: relative; overflow: hidden;
+    transition: border-color 0.4s ease, box-shadow 0.4s ease;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--card-accent, var(--accent)), transparent);
+    opacity: 0.6;
+  }
+
+  .card.glow-yt  { border-color: rgba(255,47,47,0.2); box-shadow: 0 0 60px rgba(255,47,47,0.06); --card-accent: var(--yt); }
+  .card.glow-ig  { border-color: rgba(225,48,108,0.2); box-shadow: 0 0 60px rgba(225,48,108,0.06); --card-accent: var(--ig2); }
+  .card.glow-fb  { border-color: rgba(24,119,242,0.2); box-shadow: 0 0 60px rgba(24,119,242,0.06); --card-accent: var(--fb2); }
+  .card.glow-tw  { border-color: rgba(29,161,242,0.2); box-shadow: 0 0 60px rgba(29,161,242,0.06); --card-accent: var(--tw2); }
+  .card.glow-tk  { border-color: rgba(238,29,82,0.2); box-shadow: 0 0 60px rgba(238,29,82,0.06); --card-accent: var(--tk2); }
+  .card.glow-sc  { border-color: rgba(255,252,0,0.15); box-shadow: 0 0 60px rgba(255,252,0,0.05); --card-accent: var(--sc); }
+  .card.glow-sp  { border-color: rgba(29,185,84,0.2); box-shadow: 0 0 60px rgba(29,185,84,0.06); --card-accent: var(--sp2); }
+  .card.glow-rd  { border-color: rgba(255,69,0,0.2); box-shadow: 0 0 60px rgba(255,69,0,0.06); --card-accent: var(--rd2); }
+
+  /* ---- URL INPUT AREA ---- */
+  .input-row {
+    display: flex; gap: 10px; margin-bottom: 1.5rem;
+    background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: 14px; padding: 6px 6px 6px 16px;
+    transition: border-color 0.25s ease;
+  }
+  .input-row:focus-within { border-color: rgba(255,255,255,0.2); }
+  .input-row input {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--text); font-size: 0.9rem;
+    font-family: 'JetBrains Mono', monospace; font-weight: 400;
+    min-width: 0;
+  }
+  .input-row input::placeholder { color: var(--muted); }
+  .btn-go {
+    background: linear-gradient(135deg, var(--card-accent, var(--accent)), var(--accent));
+    color: #fff; border: none; border-radius: 10px;
+    padding: 10px 22px; font-weight: 700; font-size: 0.85rem;
+    cursor: pointer; font-family: 'Syne', sans-serif;
+    transition: opacity 0.2s, transform 0.15s;
+    white-space: nowrap; letter-spacing: 0.02em;
+  }
+  .btn-go:hover { opacity: 0.9; transform: scale(0.98); }
+  .btn-go:active { transform: scale(0.95); }
+
+  /* ---- FORMAT PILLS ---- */
+  .formats-label { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; font-weight: 600; }
+  .formats { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 1.5rem; }
+  .fmt {
+    padding: 7px 15px; border-radius: 999px;
+    border: 1px solid var(--border2); background: var(--bg3);
+    color: var(--muted); font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .fmt:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .fmt.active {
+    background: rgba(108,99,255,0.15);
+    border-color: var(--card-accent, var(--accent));
+    color: var(--text);
+  }
+
+  /* ---- QUALITY TOGGLE ---- */
+  .quality-row { display: flex; gap: 7px; margin-bottom: 1.5rem; }
+  .qual {
+    flex: 1; text-align: center;
+    padding: 10px; border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg3); color: var(--muted);
+    font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    transition: all 0.2s; font-family: 'JetBrains Mono', monospace;
+  }
+  .qual:hover { border-color: var(--border2); color: var(--text); }
+  .qual.active { border-color: var(--card-accent, var(--accent)); background: rgba(108,99,255,0.1); color: var(--text); }
+  .qual .q-label { font-size: 0.65rem; color: var(--muted); margin-top: 2px; display: block; }
+
+  /* ---- PROGRESS ---- */
+  .progress-wrap { display: none; margin-bottom: 1.5rem; }
+  .progress-wrap.visible { display: block; animation: fadeUp 0.3s ease; }
+  .progress-track {
+    height: 3px; background: var(--bg);
+    border-radius: 999px; overflow: hidden; margin-bottom: 8px;
+  }
+  .progress-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--card-accent, var(--accent)), var(--accent2));
+    border-radius: 999px;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 10px var(--card-accent, var(--accent));
+  }
+  .progress-info { display: flex; justify-content: space-between; font-size: 0.72rem; font-family: 'JetBrains Mono', monospace; color: var(--muted); }
+
+  /* ---- RESULT ---- */
+  .result-card {
+    display: none; background: var(--bg3);
+    border: 1px solid var(--border2); border-radius: 14px; padding: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .result-card.visible { display: flex; gap: 12px; align-items: center; animation: fadeUp 0.35s ease; }
+  .result-thumb {
+    width: 72px; height: 50px; border-radius: 8px;
+    background: var(--surface2); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .result-thumb svg { opacity: 0.4; }
+  .result-info { flex: 1; min-width: 0; }
+  .result-title { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+  .result-meta { font-size: 0.72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+  /* ---- DOWNLOAD BTN ---- */
+  .btn-dl {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, var(--card-accent, var(--accent)), var(--accent));
+    border: none; border-radius: 12px;
+    color: #fff; font-size: 0.95rem; font-weight: 700;
+    cursor: pointer; font-family: 'Syne', sans-serif;
+    transition: opacity 0.2s, transform 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    letter-spacing: 0.02em;
+  }
+  .btn-dl:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 8px 30px rgba(108,99,255,0.25); }
+  .btn-dl:active { transform: scale(0.98); }
+  .btn-dl svg { width: 18px; height: 18px; }
+
+  /* ---- STATUS MSG ---- */
+  .status-msg {
+    text-align: center; font-size: 0.78rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--muted); margin-top: 1rem;
+    min-height: 20px;
+  }
+  .status-msg.err { color: #ff6b6b; }
+  .status-msg.ok { color: var(--sp2); }
+
+  /* ---- PLATFORM INFO ---- */
+  .platform-hint {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.875rem 1rem;
+    margin-bottom: 1.5rem; font-size: 0.78rem;
+    color: var(--muted); line-height: 1.6;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .platform-hint strong { color: var(--text); }
+
+  /* ---- BACKEND INFO ---- */
+  .backend-section {
+    max-width: 680px; margin: 3rem auto 0;
+    animation: fadeUp 1s 0.2s ease both;
+    padding: 0 2rem;
+  }
+  .section-title {
+    font-size: 0.7rem; letter-spacing: 0.15em; color: var(--muted);
+    text-transform: uppercase; font-weight: 600; margin-bottom: 1.25rem;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .code-block {
+    background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: 16px; overflow: hidden; margin-bottom: 1.5rem;
+  }
+  .code-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .code-dots { display: flex; gap: 5px; }
+  .code-dots span { width: 10px; height: 10px; border-radius: 50%; }
+  .code-dots span:nth-child(1) { background: #ff5f57; }
+  .code-dots span:nth-child(2) { background: #febc2e; }
+  .code-dots span:nth-child(3) { background: #28c840; }
+  .code-filename { font-size: 0.72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .copy-btn {
+    font-size: 0.68rem; color: var(--muted); background: none; border: 1px solid var(--border2);
+    border-radius: 6px; padding: 3px 10px; cursor: pointer; font-family: 'JetBrains Mono', monospace;
+    transition: all 0.2s; color: var(--text);
+  }
+  .copy-btn:hover { background: var(--surface2); }
+  pre {
+    padding: 1.25rem 1.5rem; overflow-x: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem; line-height: 1.7;
+    color: #c9d1d9;
+  }
+  .kw { color: #ff79c6; }
+  .fn { color: #8be9fd; }
+  .str { color: #f1fa8c; }
+  .cm { color: #6272a4; font-style: italic; }
+  .op { color: #ff79c6; }
+  .var { color: #bd93f9; }
+
+  /* ---- SETUP STEPS ---- */
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 2rem; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1rem;
+    transition: border-color 0.2s;
+  }
+  .step-card:hover { border-color: var(--border2); }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: rgba(108,99,255,0.12); border: 1px solid rgba(108,99,255,0.25);
+    color: var(--accent2); font-size: 0.75rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 10px; font-family: 'JetBrains Mono', monospace;
+  }
+  .step-card h3 { font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
+  .step-card p { font-size: 0.75rem; color: var(--muted); line-height: 1.5; font-family: 'JetBrains Mono', monospace; }
+
+  /* ---- FOOTER ---- */
+  footer {
+    text-align: center; padding: 3rem 2rem 4rem;
+    font-size: 0.72rem; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1.8; position: relative; z-index: 1;
+  }
+  footer a { color: var(--accent2); text-decoration: none; }
+  .warning-box {
+    max-width: 500px; margin: 0 auto 1.5rem;
+    background: rgba(255,69,0,0.06); border: 1px solid rgba(255,69,0,0.15);
+    border-radius: 10px; padding: 0.875rem 1.25rem;
+    font-size: 0.72rem; color: #ff9f7f; line-height: 1.6;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---- PLATFORM SECTIONS HIDDEN ---- */
+  .platform-section { display: none; }
+  .platform-section.active { display: block; animation: fadeUp 0.35s ease; }
+</style>
+</head>
+<body>
+
+<div class="aurora aurora-1"></div>
+<div class="aurora aurora-2"></div>
+
+<nav>
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+      <rect width="22" height="22" rx="7" fill="url(#lg)"/>
+      <path d="M7 15L11 7l4 8M8.5 12h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="22" y2="22"><stop stop-color="#6c63ff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+    </svg>
+    GrabIt
+  </div>
+  <span class="nav-badge">v1.0 · open source</span>
+</nav>
+
+<!-- HERO -->
+<div class="hero" style="position:relative;z-index:1;">
+  <div class="hero-tag"><span></span>Universal Media Downloader</div>
+  <h1>Download <em>anything</em><br/>from anywhere.</h1>
+  <p>YouTube, Instagram, Facebook, TikTok, Twitter, Snapchat, Spotify, Reddit — one link is all it takes.</p>
+</div>
+
+<!-- TABS + CARD -->
+<div class="tabs-wrap" style="position:relative;z-index:1;">
+  <div class="tabs">
+    <button class="tab active-yt" onclick="switchPlatform('yt',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.5 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+      YouTube
+    </button>
+    <button class="tab" onclick="switchPlatform('ig',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+      Instagram
+    </button>
+    <button class="tab" onclick="switchPlatform('fb',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+      Facebook
+    </button>
+    <button class="tab" onclick="switchPlatform('tw',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+      X / Twitter
+    </button>
+    <button class="tab" onclick="switchPlatform('tk',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.28 8.28 0 004.84 1.55V6.78a4.85 4.85 0 01-1.07-.09z"/></svg>
+      TikTok
+    </button>
+    <button class="tab" onclick="switchPlatform('sp',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+      Spotify
+    </button>
+    <button class="tab" onclick="switchPlatform('sc',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.166 0C5.448 0 0 5.364 0 11.978c0 6.613 5.448 11.977 12.166 11.977 6.719 0 12.166-5.364 12.166-11.977C24.332 5.364 18.885 0 12.166 0zm-2.55 16.17c-.226.214-.53.214-.756 0L7.4 14.74c-.214-.213-.214-.53 0-.743l1.46-1.432c.226-.214.53-.214.756 0l1.46 1.432c.213.213.213.53 0 .743l-1.46 1.432zm5.1 0c-.226.214-.53.214-.756 0l-1.46-1.432c-.213-.213-.213-.53 0-.743l1.46-1.432c.226-.214.53-.214.756 0l1.46 1.432c.213.213.213.53 0 .743l-1.46 1.432z"/></svg>
+      Snapchat
+    </button>
+    <button class="tab" onclick="switchPlatform('rd',this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/></svg>
+      Reddit
+    </button>
+  </div>
+
+  <!-- CARD -->
+  <div class="card glow-yt" id="mainCard">
+
+    <!-- PLATFORM SECTION: YouTube -->
+    <div class="platform-section active" id="sec-yt">
+      <div class="platform-hint">
+        <strong>YouTube</strong> — paste a video, playlist, or shorts URL. Supports up to 4K, audio-only MP3, and subtitles extraction via <strong>yt-dlp</strong>.
+      </div>
+    </div>
+
+    <!-- PLATFORM SECTION: Instagram -->
+    <div class="platform-section" id="sec-ig">
+      <div class="platform-hint">
+        <strong>Instagram</strong> — paste a Reel, post, or story URL. Requires a session cookie (logged-in) for private content. Uses <strong>yt-dlp --cookies-from-browser</strong>.
+      </div>
+    </div>
+
+    <!-- PLATFORM SECTION: Facebook -->
+    <div class="platform-section" id="sec-fb">
+      <div class="platform-hint">
+        <strong>Facebook</strong> — paste a public video or Reel URL. Private videos require your Facebook cookies. Works with <strong>yt-dlp</strong>.
+      </div>
+    </div>
+
+    <!-- PLATFORM SECTION: Twitter/X -->
+    <div class="platform-section" id="sec-tw">
+      <div class="platform-hint">
+        <strong>X / Twitter</strong> — paste a tweet/video URL. Auth token may be needed for sensitive content. Uses <strong>yt-dlp</strong>.
+      </div>
+    </div>
+
+    <!-- PLATFORM SECTION: TikTok -->
+    <div class="platform-section" id="sec-tk">
+      <div class="platform-hint">
+        <strong>TikTok</strong> — paste a TikTok video URL. Downloads without watermark when using <strong>yt-dlp</strong> with the right format flags.
+      </div>
+    </div>
+
+    <!-- PLATFORM SECTION: Spotify -->
+    <div class="platform-section" id="sec-sp">
+      <div class="platform-hint">
+        <strong>Spotify</strong> — paste a track, album, or playlist URL. Uses <strong>spotdl</strong> to match and download from YouTube as MP3 with ID3 tags.
+      </div>
+    </div>
+
+    <!-- PLATFORM SECTION: Snapchat -->
+    <div class="platform-section" id="sec-sc">
+      <div class="platform-hint">
+        <strong>Snapchat</strong> — paste a public Spotlight URL. Uses <strong>yt-dlp</strong>. Private snaps are not accessible via any tool.
+      </div>
+    </div>
+
+    <!-- PLATFORM SECTION: Reddit -->
+    <div class="platform-section" id="sec-rd">
+      <div class="platform-hint">
+        <strong>Reddit</strong> — paste a Reddit video post URL. Downloads video + audio merged via <strong>yt-dlp</strong> (Reddit splits them internally).
+      </div>
+    </div>
+
+    <!-- URL INPUT -->
+    <div class="input-row">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;margin-top:2px;opacity:0.4;" stroke="currentColor" stroke-width="2">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+      </svg>
+      <input type="text" id="urlInput" placeholder="Paste your URL here..." autocomplete="off" spellcheck="false"/>
+      <button class="btn-go" onclick="handleFetch()">Grab It →</button>
+    </div>
+
+    <!-- FORMAT PILLS -->
+    <div class="formats-label">Output Format</div>
+    <div class="formats" id="fmtRow">
+      <button class="fmt active" onclick="selectFmt(this,'mp4')">MP4</button>
+      <button class="fmt" onclick="selectFmt(this,'mp3')">MP3</button>
+      <button class="fmt" onclick="selectFmt(this,'webm')">WEBM</button>
+      <button class="fmt" onclick="selectFmt(this,'m4a')">M4A</button>
+      <button class="fmt" onclick="selectFmt(this,'wav')">WAV</button>
+    </div>
+
+    <!-- QUALITY -->
+    <div class="formats-label">Quality</div>
+    <div class="quality-row">
+      <button class="qual" onclick="selectQual(this,'360p')">360p<span class="q-label">fast</span></button>
+      <button class="qual" onclick="selectQual(this,'720p')">720p<span class="q-label">HD</span></button>
+      <button class="qual active" onclick="selectQual(this,'1080p')">1080p<span class="q-label">Full HD</span></button>
+      <button class="qual" onclick="selectQual(this,'4k')">4K<span class="q-label">ultra</span></button>
+      <button class="qual" onclick="selectQual(this,'best')">Best<span class="q-label">auto</span></button>
+    </div>
+
+    <!-- PROGRESS -->
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-info">
+        <span id="progressStatus">Fetching metadata...</span>
+        <span id="progressPct">0%</span>
+      </div>
+    </div>
+
+    <!-- RESULT -->
+    <div class="result-card" id="resultCard">
+      <div class="result-thumb">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/></svg>
+      </div>
+      <div class="result-info">
+        <div class="result-title" id="resultTitle">—</div>
+        <div class="result-meta" id="resultMeta">—</div>
+      </div>
+    </div>
+
+    <!-- DOWNLOAD BTN -->
+    <button class="btn-dl" id="dlBtn" onclick="triggerDownload()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 3v13M5 13l7 7 7-7"/><path d="M3 21h18"/></svg>
+      Download
+    </button>
+
+    <!-- STATUS -->
+    <div class="status-msg" id="statusMsg">Wire up your backend URL in the JS config below</div>
+  </div>
+</div>
+
+<!-- BACKEND CODE SECTION -->
+<div class="backend-section">
+
+  <div class="section-title">Backend Setup</div>
+
+  <div class="steps">
+    <div class="step-card">
+      <div class="step-num">01</div>
+      <h3>Install dependencies</h3>
+      <p>pip install flask yt-dlp spotdl<br>sudo apt install ffmpeg</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">02</div>
+      <h3>Run Flask server</h3>
+      <p>python app.py<br>Runs on localhost:5000</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">03</div>
+      <h3>Set API URL</h3>
+      <p>Edit API_BASE in the config block in index.html</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">04</div>
+      <h3>Deploy</h3>
+      <p>Railway / Render / VPS<br>Frontend on GitHub Pages</p>
+    </div>
+  </div>
+
+  <!-- app.py -->
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-dots"><span></span><span></span><span></span></div>
+      <div class="code-filename">app.py</div>
+      <button class="copy-btn" onclick="copyCode('code-apppy')">Copy</button>
+    </div>
+    <pre id="code-apppy"><span class="cm"># GrabIt Backend — app.py</span>
+<span class="kw">from</span> flask <span class="kw">import</span> Flask, request, send_file, jsonify
+<span class="kw">from</span> flask_cors <span class="kw">import</span> CORS
+<span class="kw">import</span> yt_dlp, os, subprocess, tempfile, uuid
+
+app = <span class="fn">Flask</span>(__name__)
+<span class="fn">CORS</span>(app)
+
+<span class="var">DOWNLOAD_DIR</span> = <span class="str">"/tmp/grabit"</span>
+os.makedirs(<span class="var">DOWNLOAD_DIR</span>, exist_ok=<span class="kw">True</span>)
+
+<span class="cm"># Platforms that use spotdl instead of yt-dlp</span>
+<span class="var">SPOTIFY_PLATFORMS</span> = [<span class="str">"spotify.com"</span>]
+
+<span class="kw">def</span> <span class="fn">get_ydl_opts</span>(fmt, quality, uid):
+    <span class="var">path</span> = <span class="fn">f</span><span class="str">"{DOWNLOAD_DIR}/{uid}"</span>
+    os.<span class="fn">makedirs</span>(path, exist_ok=<span class="kw">True</span>)
+    audio_only = fmt <span class="kw">in</span> [<span class="str">"mp3"</span>, <span class="str">"m4a"</span>, <span class="str">"wav"</span>]
+    q_map = {<span class="str">"360p"</span>: <span class="str">"bestvideo[height<=360]+bestaudio"</span>,
+             <span class="str">"720p"</span>: <span class="str">"bestvideo[height<=720]+bestaudio"</span>,
+             <span class="str">"1080p"</span>: <span class="str">"bestvideo[height<=1080]+bestaudio"</span>,
+             <span class="str">"4k"</span>: <span class="str">"bestvideo[height<=2160]+bestaudio"</span>,
+             <span class="str">"best"</span>: <span class="str">"bestvideo+bestaudio"</span>}
+    opts = {
+        <span class="str">"outtmpl"</span>: <span class="fn">f</span><span class="str">"{path}/%(title)s.%(ext)s"</span>,
+        <span class="str">"format"</span>: <span class="str">"bestaudio"</span> <span class="kw">if</span> audio_only <span class="kw">else</span> q_map.get(quality, <span class="str">"bestvideo+bestaudio"</span>),
+        <span class="str">"merge_output_format"</span>: fmt <span class="kw">if</span> <span class="kw">not</span> audio_only <span class="kw">else</span> <span class="kw">None</span>,
+        <span class="str">"postprocessors"</span>: [{<span class="str">"key"</span>: <span class="str">"FFmpegExtractAudio"</span>,
+                            <span class="str">"preferredcodec"</span>: fmt,
+                            <span class="str">"preferredquality"</span>: <span class="str">"192"</span>}] <span class="kw">if</span> audio_only <span class="kw">else</span> [],
+        <span class="str">"noplaylist"</span>: <span class="kw">True</span>,
+    }
+    <span class="kw">return</span> opts, path
+
+@app.<span class="fn">route</span>(<span class="str">"/info"</span>)
+<span class="kw">def</span> <span class="fn">get_info</span>():
+    url = request.args.<span class="fn">get</span>(<span class="str">"url"</span>, <span class="str">""</span>)
+    <span class="kw">if not</span> url:
+        <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="str">"error"</span>: <span class="str">"No URL"</span>}), 400
+    <span class="kw">try</span>:
+        <span class="kw">with</span> yt_dlp.<span class="fn">YoutubeDL</span>({<span class="str">"quiet"</span>: <span class="kw">True</span>}) <span class="kw">as</span> ydl:
+            info = ydl.<span class="fn">extract_info</span>(url, download=<span class="kw">False</span>)
+        <span class="kw">return</span> <span class="fn">jsonify</span>({
+            <span class="str">"title"</span>: info.<span class="fn">get</span>(<span class="str">"title"</span>, <span class="str">"Unknown"</span>),
+            <span class="str">"duration"</span>: info.<span class="fn">get</span>(<span class="str">"duration"</span>, 0),
+            <span class="str">"channel"</span>: info.<span class="fn">get</span>(<span class="str">"uploader"</span>, <span class="str">""</span>),
+            <span class="str">"thumbnail"</span>: info.<span class="fn">get</span>(<span class="str">"thumbnail"</span>, <span class="str">""</span>),
+        })
+    <span class="kw">except Exception as</span> e:
+        <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="str">"error"</span>: <span class="fn">str</span>(e)}), 500
+
+@app.<span class="fn">route</span>(<span class="str">"/download"</span>)
+<span class="kw">def</span> <span class="fn">download</span>():
+    url = request.args.<span class="fn">get</span>(<span class="str">"url"</span>)
+    fmt = request.args.<span class="fn">get</span>(<span class="str">"format"</span>, <span class="str">"mp4"</span>)
+    quality = request.args.<span class="fn">get</span>(<span class="str">"quality"</span>, <span class="str">"1080p"</span>)
+    uid = <span class="fn">str</span>(uuid.<span class="fn">uuid4</span>())[:8]
+
+    <span class="cm"># Spotify → spotdl</span>
+    <span class="kw">if</span> <span class="fn">any</span>(p <span class="kw">in</span> url <span class="kw">for</span> p <span class="kw">in</span> <span class="var">SPOTIFY_PLATFORMS</span>):
+        path = <span class="fn">f</span><span class="str">"{DOWNLOAD_DIR}/{uid}"</span>
+        os.<span class="fn">makedirs</span>(path, exist_ok=<span class="kw">True</span>)
+        subprocess.<span class="fn">run</span>([<span class="str">"spotdl"</span>, url, <span class="str">"--output"</span>, path], check=<span class="kw">True</span>)
+        files = os.<span class="fn">listdir</span>(path)
+        <span class="kw">if not</span> files: <span class="kw">return</span> <span class="str">"Nothing downloaded"</span>, 500
+        fp = os.path.<span class="fn">join</span>(path, files[0])
+        <span class="kw">return</span> <span class="fn">send_file</span>(fp, as_attachment=<span class="kw">True</span>)
+
+    <span class="cm"># All other platforms → yt-dlp</span>
+    opts, path = <span class="fn">get_ydl_opts</span>(fmt, quality, uid)
+    <span class="kw">try</span>:
+        <span class="kw">with</span> yt_dlp.<span class="fn">YoutubeDL</span>(opts) <span class="kw">as</span> ydl:
+            info = ydl.<span class="fn">extract_info</span>(url, download=<span class="kw">True</span>)
+        files = os.<span class="fn">listdir</span>(path)
+        <span class="kw">if not</span> files: <span class="kw">return</span> <span class="str">"No file found"</span>, 500
+        fp = os.path.<span class="fn">join</span>(path, files[0])
+        <span class="kw">return</span> <span class="fn">send_file</span>(fp, as_attachment=<span class="kw">True</span>)
+    <span class="kw">except Exception as</span> e:
+        <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="str">"error"</span>: <span class="fn">str</span>(e)}), 500
+
+<span class="kw">if</span> __name__ == <span class="str">"__main__"</span>:
+    app.<span class="fn">run</span>(debug=<span class="kw">True</span>, host=<span class="str">"0.0.0.0"</span>, port=5000)</pre>
+  </div>
+
+  <!-- requirements.txt -->
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-dots"><span></span><span></span><span></span></div>
+      <div class="code-filename">requirements.txt</div>
+      <button class="copy-btn" onclick="copyCode('code-req')">Copy</button>
+    </div>
+    <pre id="code-req">flask
+flask-cors
+yt-dlp
+spotdl</pre>
+  </div>
+
+  <!-- Procfile for Render/Railway -->
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-dots"><span></span><span></span><span></span></div>
+      <div class="code-filename">Procfile  (Render / Railway deploy)</div>
+      <button class="copy-btn" onclick="copyCode('code-proc')">Copy</button>
+    </div>
+    <pre id="code-proc">web: apt-get install -y ffmpeg && pip install -r requirements.txt && python app.py</pre>
+  </div>
+
+  <div class="section-title">Frontend Config</div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-dots"><span></span><span></span><span></span></div>
+      <div class="code-filename">JS Config (already in index.html)</div>
+      <button class="copy-btn" onclick="copyCode('code-cfg')">Copy</button>
+    </div>
+    <pre id="code-cfg"><span class="cm">// Change this to your deployed backend URL</span>
+<span class="kw">const</span> <span class="var">API_BASE</span> = <span class="str">"http://localhost:5000"</span>;
+
+<span class="cm">// For GitHub Pages + Render combo:
+// const API_BASE = "https://your-app.onrender.com";</span></pre>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer style="position:relative;z-index:1;">
+  <div class="warning-box">
+    ⚠️ This tool is for personal use only. Downloading copyrighted content without permission may violate platform terms of service and local laws. Use responsibly.
+  </div>
+  Built with yt-dlp · spotdl · Flask · ffmpeg<br/>
+  <a href="https://github.com/yt-dlp/yt-dlp" target="_blank">yt-dlp docs</a> · <a href="https://spotdl.readthedocs.io" target="_blank">spotdl docs</a> · MIT License
+</footer>
+
+<script>
+const API_BASE = "http://localhost:5000";
+
+let currentPlatform = 'yt';
+let selectedFormat = 'mp4';
+let selectedQuality = '1080p';
+let fetchedInfo = null;
+
+const CARD_GLOWS = { yt:'glow-yt', ig:'glow-ig', fb:'glow-fb', tw:'glow-tw', tk:'glow-tk', sc:'glow-sc', sp:'glow-sp', rd:'glow-rd' };
+
+function switchPlatform(p, el) {
+  document.querySelectorAll('.tab').forEach(t => t.className = 'tab');
+  el.classList.add('active-' + p);
+  document.querySelectorAll('.platform-section').forEach(s => s.classList.remove('active'));
+  const sec = document.getElementById('sec-' + p);
+  if (sec) sec.classList.add('active');
+  const card = document.getElementById('mainCard');
+  card.className = 'card ' + (CARD_GLOWS[p] || '');
+  currentPlatform = p;
+  reset();
+
+  if (p === 'sp') {
+    document.getElementById('fmtRow').innerHTML = `
+      <button class="fmt active" onclick="selectFmt(this,'mp3')">MP3</button>
+      <button class="fmt" onclick="selectFmt(this,'flac')">FLAC</button>
+      <button class="fmt" onclick="selectFmt(this,'opus')">OPUS</button>
+    `;
+    selectedFormat = 'mp3';
+    document.querySelectorAll('.qual').forEach(q => q.style.display='none');
+  } else {
+    document.getElementById('fmtRow').innerHTML = `
+      <button class="fmt active" onclick="selectFmt(this,'mp4')">MP4</button>
+      <button class="fmt" onclick="selectFmt(this,'mp3')">MP3</button>
+      <button class="fmt" onclick="selectFmt(this,'webm')">WEBM</button>
+      <button class="fmt" onclick="selectFmt(this,'m4a')">M4A</button>
+      <button class="fmt" onclick="selectFmt(this,'wav')">WAV</button>
+    `;
+    selectedFormat = 'mp4';
+    document.querySelectorAll('.qual').forEach(q => q.style.display='');
+  }
+}
+
+function selectFmt(el, f) {
+  document.querySelectorAll('.fmt').forEach(b => b.classList.remove('active'));
+  el.classList.add('active'); selectedFormat = f;
+}
+function selectQual(el, q) {
+  document.querySelectorAll('.qual').forEach(b => b.classList.remove('active'));
+  el.classList.add('active'); selectedQuality = q;
+}
+
+function reset() {
+  fetchedInfo = null;
+  document.getElementById('progressWrap').classList.remove('visible');
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('statusMsg').className = 'status-msg';
+  document.getElementById('statusMsg').textContent = 'Wire up your backend URL in the JS config below';
+  document.getElementById('urlInput').value = '';
+  document.getElementById('progressBar').style.width = '0%';
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('statusMsg');
+  el.className = 'status-msg' + (type ? ' ' + type : '');
+  el.textContent = msg;
+}
+
+function fmtDuration(s) {
+  const m = Math.floor(s / 60), sec = s % 60;
+  return `${m}:${sec.toString().padStart(2,'0')}`;
+}
+
+async function handleFetch() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) { setStatus('Paste a URL first!', 'err'); return; }
+
+  document.getElementById('progressWrap').classList.add('visible');
+  document.getElementById('resultCard').classList.remove('visible');
+  setStatus('Fetching metadata...');
+
+  let progress = 0;
+  const bar = document.getElementById('progressBar');
+  const pct = document.getElementById('progressPct');
+  const pstat = document.getElementById('progressStatus');
+  bar.style.width = '0%';
+
+  const iv = setInterval(() => {
+    progress += (80 - progress) * 0.1;
+    bar.style.width = progress.toFixed(1) + '%';
+    pct.textContent = Math.round(progress) + '%';
+  }, 200);
+
+  try {
+    const res = await fetch(`${API_BASE}/info?url=${encodeURIComponent(url)}`);
+    const data = await res.json();
+    clearInterval(iv);
+
+    if (data.error) { setStatus(data.error, 'err'); bar.style.width='0%'; return; }
+
+    bar.style.width = '100%'; pct.textContent = '100%';
+    pstat.textContent = 'Metadata fetched!';
+    fetchedInfo = { url, ...data };
+
+    document.getElementById('resultTitle').textContent = data.title || 'Unknown';
+    document.getElementById('resultMeta').textContent =
+      `${data.channel || 'Unknown'} · ${data.duration ? fmtDuration(data.duration) : '?'}`;
+    document.getElementById('resultCard').classList.add('visible');
+    setStatus('Ready to download!', 'ok');
+  } catch(e) {
+    clearInterval(iv);
+    bar.style.width = '0%';
+    setStatus('Backend not reachable — is your Flask server running?', 'err');
+  }
+}
+
+function triggerDownload() {
+  if (!fetchedInfo) { setStatus('Fetch a URL first!', 'err'); return; }
+  const url = `${API_BASE}/download?url=${encodeURIComponent(fetchedInfo.url)}&format=${selectedFormat}&quality=${selectedQuality}`;
+  setStatus('Starting download...', 'ok');
+  window.location.href = url;
+}
+
+function copyCode(id) {
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.innerText).then(() => {
+    event.target.textContent = 'Copied!';
+    setTimeout(() => event.target.textContent = 'Copy', 1500);
+  });
+}
+</script>
+</body>
+</html>
